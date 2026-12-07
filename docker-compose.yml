@@ -1,0 +1,113 @@
+name: email-routing-service
+
+services:
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    ports:
+      # Localhost only — empty ROUTING_API_TOKEN must not be reachable on the LAN.
+      - "127.0.0.1:8080:80"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_NAME: Email Routing Service
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_KEY: ${APP_KEY:-}
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: info
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/www/html/database/database.sqlite
+      SESSION_DRIVER: array
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:8b}
+      ROUTING_API_TOKEN: ${ROUTING_API_TOKEN:-}
+      # Defaults for timeout/slots/idempotency/CORS live in api/config/*.php
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_FROM_ADDRESS: router@example.com
+      MAIL_FROM_NAME: "AI Message Router"
+    volumes:
+      - api_keys:/var/www/html/storage/app/keys
+    depends_on:
+      ollama-init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-24h}
+    volumes:
+      - ollama_data:/root/.ollama
+    expose:
+      - "11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+      start_period: 30s
+    mem_limit: 8g
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  ollama-init:
+    image: ollama/ollama@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:8b}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-24h}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        echo "Waiting for Ollama at $$OLLAMA_HOST ..."
+        until ollama list >/dev/null 2>&1; do
+          sleep 2
+        done
+        echo "Pulling model: $$OLLAMA_MODEL (retries on network blips) ..."
+        until ollama pull "$$OLLAMA_MODEL"; do
+          echo "Pull failed — retrying in 5s ..."
+          sleep 5
+        done
+        echo "Warming up model (keep-alive $$OLLAMA_KEEP_ALIVE) ..."
+        ollama run "$$OLLAMA_MODEL" "ok" >/dev/null 2>&1 || echo "Warm-up failed (non-fatal)"
+        echo "Model ready."
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:8025:8025"
+    expose:
+      - "1025"
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+  api_keys:

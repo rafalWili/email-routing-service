@@ -1,0 +1,23 @@
+# Compose / local secrets at repo root (api/.env is covered by api/.gitignore)
+.env
+.env.local
+*.env.backup
+
+# IDE / OS (workspace root)
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Optional local Docker bind-mount data
+ollama-data/
+mailpit-data/
+
+# PoC: host-side content for the compose api_keys volume
+api/storage/app/keys/
+
+# Local artifacts
+*.zip
+scripts/results-*.txt
+
