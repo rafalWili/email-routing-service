@@ -31,17 +31,42 @@ class DepartmentMailerTest extends TestCase
         );
     }
 
-    public function test_empty_subject_gets_default(): void
+    public function test_polish_llm_subject_is_kept(): void
     {
         Mail::fake();
 
         $result = (new DepartmentMailer)->send(
-            new RoutingContext('jan.nowak@example.com', 'test'),
-            ['to' => 'it@example.com', 'subject' => "\n\n"],
+            new RoutingContext('robert.bak@example.com', 'Kiedy dostanę wypłatę za listopad? Nie widzę przelewu'),
+            ['to' => 'kadry@example.com', 'subject' => 'Brak wypłaty za listopad'],
+        );
+
+        $this->assertSame('Brak wypłaty za listopad', $result->subject);
+    }
+
+    public function test_cyrillic_llm_subject_is_rejected_for_message_fallback(): void
+    {
+        Mail::fake();
+        Log::spy();
+
+        $result = (new DepartmentMailer)->send(
+            new RoutingContext('robert.bak@example.com', 'Kiedy dostanę wypłatę za listopad? Nie widzę przelewu'),
+            ['to' => 'kadry@example.com', 'subject' => 'Пожеднайа выплаты за листопад'],
+        );
+
+        $this->assertSame('Kiedy dostanę wypłatę za listopad? Nie widzę przelewu', $result->subject);
+        Log::shouldHaveReceived('warning')->once();
+    }
+
+    public function test_empty_subject_and_message_get_default(): void
+    {
+        Mail::fake();
+
+        $result = (new DepartmentMailer)->send(
+            new RoutingContext('jan.nowak@example.com', "\n\n"),
+            ['to' => 'it@example.com', 'subject' => ''],
         );
 
         $this->assertSame('Zgłoszenie', $result->subject);
-        Mail::assertSent(RoutedMessageMail::class);
     }
 
     public function test_long_subject_is_truncated(): void

@@ -16,6 +16,9 @@ class DepartmentMailer
 {
     /**
      * @param  array{to?: mixed, subject?: mixed}  $input
+     *
+     * Subject: LLM short Polish summary when valid; otherwise first line of body; else "Zgłoszenie".
+     * Cyrillic / non-Latin LLM subjects are rejected in PHP (prompt alone is not enough).
      */
     public function send(RoutingContext $context, array $input): RoutingResult
     {
@@ -26,9 +29,14 @@ class DepartmentMailer
             ? Department::Other
             : Department::fromAddress(TextSanitizer::header($to));
 
-        $subject = mb_substr(TextSanitizer::header($subjectRaw), 0, 200);
-        if ($subject === '') {
-            $subject = 'Zgłoszenie';
+        $subject = TextSanitizer::polishSubject($subjectRaw);
+        if ($subject === null) {
+            if ($subjectRaw !== '') {
+                Log::warning('Rejected non-Polish LLM subject; using message fallback', [
+                    'rejected' => mb_substr(TextSanitizer::header($subjectRaw), 0, 80),
+                ]);
+            }
+            $subject = TextSanitizer::polishSubject($context->originalMessage) ?? 'Zgłoszenie';
         }
 
         $tags = [$department->tag()];

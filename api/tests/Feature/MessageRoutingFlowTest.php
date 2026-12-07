@@ -46,6 +46,7 @@ class MessageRoutingFlowTest extends TestCase
         ])
             ->assertOk()
             ->assertJsonPath('routed_to', 'it@example.com')
+            ->assertJsonPath('subject', 'Komputer nie działa')
             ->assertJsonPath('tool_called', 'send_email')
             ->assertJsonPath('routing', 'agent')
             ->assertJsonMissing(['confidence']);

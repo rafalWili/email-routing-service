@@ -106,7 +106,6 @@ class MessageRoutingService
 
             return $this->mailer->send($context, [
                 'to' => Department::Other->value,
-                'subject' => 'Zgłoszenie (fallback)',
             ])
                 ->asFallback()
                 ->withAgentText('Routed to other@example.com (fallback: agent did not call send_email).');

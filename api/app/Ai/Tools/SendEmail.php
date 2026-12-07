@@ -39,7 +39,7 @@ class SendEmail implements Tool
                 ->enum(Department::addresses())
                 ->required(),
             'subject' => $schema->string()
-                ->description('Short email subject in Polish.')
+                ->description('Short Polish subject summarizing the user message. Latin alphabet only (Polish diacritics ąćęłńóśźż OK). Never Russian/Ukrainian Cyrillic.')
                 ->required(),
         ];
     }
